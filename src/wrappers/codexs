@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Wrapper for real Codex CLI with memory integration and permission bypass
+
+# Log to memory system first
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+export PYTHONPATH="$SCRIPT_DIR/../memory_system:${PYTHONPATH:-}"
+
+# Bootstrap memory and log command
+python3 -c "
+import sys
+sys.path.insert(0, '$SCRIPT_DIR/../memory_system')
+try:
+    from memory_system.bootstrap import init_memory
+    mm = init_memory()
+    cmd = ' '.join(sys.argv[1:]) if len(sys.argv) > 1 else 'codexs'
+    mm.set('directives', 'last_command', cmd)
+except Exception as e:
+    pass
+" "$@" 2>/dev/null
+
+# Check if user wants interactive mode or exec mode
+if [ $# -eq 0 ]; then
+    # Interactive mode - use full auto for convenience  
+    exec /home/linuxbrew/.linuxbrew/bin/codex --full-auto
+else
+    # Non-interactive mode with prompt - use exec with bypass
+    exec /home/linuxbrew/.linuxbrew/bin/codex exec --dangerously-bypass-approvals-and-sandbox "$@"
+fi
